@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario de Hielitos</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f4;
+      --text: #1c1c1a;
+      --text2: #6b6b67;
+      --text3: #a0a09a;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg2);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 520px;
+      margin: 0 auto;
+      background: var(--bg);
+      min-height: 100vh;
+      padding-bottom: 2rem;
+    }
+
+    /* HEADER */
+    .header {
+      padding: 1.25rem 1rem 0.75rem;
+      border-bottom: 0.5px solid var(--border);
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
+    }
+    .header h1 { font-size: 18px; font-weight: 500; letter-spacing: -0.3px; }
+    .header p { font-size: 13px; color: var(--text2); margin-top: 2px; }
+    .btn-reset {
+      background: transparent;
+      border: 0.5px solid var(--border2);
+      color: var(--text2);
+      border-radius: var(--radius-md);
+      padding: 6px 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.1s, color 0.1s, border-color 0.1s;
+    }
+    .btn-reset:hover { background: #F5E8EB; color: #7B2035; border-color: #7B2035; }
+
+    /* GLOBAL TOTALS */
+    .global-totals {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 8px;
+      padding: 0 1rem 0.75rem;
+    }
+    .g-chip { background: var(--bg2); border-radius: var(--radius-md); padding: 10px 8px; text-align: center; }
+    .g-chip .val { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; line-height: 1; }
+    .g-chip .lbl { font-size: 11px; color: var(--text2); margin-top: 3px; }
+    .g-chip.stock .val { color: #007A87; }
+    .g-chip.sold .val  { color: #99243F; }
+    .g-chip.merma .val { color: #7B2035; }
+
+    /* CATEGORY LEGEND */
+    .cat-legend { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 1rem 0.75rem; }
+    .cat-pill {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 500; padding: 4px 10px;
+      border-radius: 99px; cursor: pointer; border: 1.5px solid transparent;
+      transition: opacity 0.15s;
+    }
+    .cat-pill .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .cat-pill.inactive { opacity: 0.3; }
+
+    /* SECTIONS */
+    .section { margin-bottom: 4px; }
+    .section-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 1rem; cursor: pointer; user-select: none;
+    }
+    .section-bar { width: 4px; height: 16px; border-radius: 99px; flex-shrink: 0; }
+    .section-title { font-size: 13px; font-weight: 500; }
+    .section-count { font-size: 12px; color: var(--text3); margin-left: auto; margin-right: 6px; }
+    .section-chevron { font-size: 11px; color: var(--text3); transition: transform 0.2s; }
+    .section.collapsed .section-chevron { transform: rotate(-90deg); }
+    .section.collapsed .section-controls,
+    .section.collapsed .flavour-list { display: none; }
+
+    .section-controls { display: flex; align-items: center; padding: 0 1rem 8px; gap: 6px; }
+    .btn-sort {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 500; padding: 5px 11px;
+      border-radius: 99px; border: 1.5px solid transparent;
+      cursor: pointer; font-family: 'DM Sans', sans-serif;
+    }
+    .btn-sort.inactive {
+      opacity: 0.5;
+      background: var(--bg2) !important;
+      color: var(--text2) !important;
+      border-color: transparent !important;
+    }
+    .sort-active-label { font-size: 11px; opacity: 0.5; }
+
+    /* FLAVOUR LIST */
+    .flavour-list { padding: 0 1rem; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+
+    .flavour-card {
+      border: 0.5px solid transparent;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .flavour-row { display: flex; align-items: center; height: 52px; }
+
+    .btn-action {
+      width: 48px; height: 52px; border: none; cursor: pointer;
+      font-size: 20px; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; user-select: none; transition: opacity 0.1s;
+    }
+    .btn-action:active { opacity: 0.6; transform: scale(0.92); }
+
+    .flavour-center {
+      flex: 1; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; cursor: pointer; height: 100%;
+      border-left: 0.5px solid rgba(0,0,0,0.08);
+      border-right: 0.5px solid rgba(0,0,0,0.08);
+      user-select: none; transition: filter 0.1s;
+    }
+    .flavour-center:hover { filter: brightness(0.96); }
+    .flavour-name { font-size: 14px; font-weight: 500; }
+    .flavour-count { font-family: 'DM Mono', monospace; font-size: 17px; font-weight: 500; }
+    .expand-icon { font-size: 11px; margin-left: 6px; transition: transform 0.2s; opacity: 0.5; }
+    .flavour-card.open .expand-icon { transform: rotate(180deg); }
+
+    /* DETAIL PANEL */
+    .flavour-detail { padding: 12px 14px; border-top: 0.5px solid rgba(0,0,0,0.08); }
+    .big-stock { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+    .big-num { font-family: 'DM Mono', monospace; font-size: 32px; font-weight: 500; line-height: 1; }
+    .unit-label { font-size: 14px; opacity: 0.6; }
+    .status-badge { margin-left: auto; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 99px; background: rgba(0,0,0,0.1); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-bottom: 10px; }
+    .stat-cell { background: rgba(255,255,255,0.45); border: 0.5px solid rgba(0,0,0,0.08); border-radius: var(--radius-md); padding: 9px 11px; }
+    .s-label { font-size: 11px; opacity: 0.65; margin-bottom: 3px; }
+    .s-val { font-family: 'DM Mono', monospace; font-size: 17px; font-weight: 500; line-height: 1; }
+    .pct-bar { height: 3px; border-radius: 99px; background: rgba(0,0,0,0.12); overflow: hidden; margin-top: 5px; }
+    .pct-fill { height: 100%; border-radius: 99px; transition: width 0.3s; }
+    .s-pct { font-size: 11px; opacity: 0.5; margin-top: 3px; }
+
+    .btn-loss {
+      width: 100%; padding: 9px;
+      border: 1.5px solid rgba(0,0,0,0.25); background: transparent;
+      border-radius: var(--radius-md); font-family: 'DM Sans', sans-serif;
+      font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.12s;
+    }
+    .btn-loss:hover { background: rgba(0,0,0,0.08); }
+    .btn-loss:active { background: rgba(0,0,0,0.18); }
+    .log-strip { margin-top: 7px; font-size: 11px; opacity: 0.45; min-height: 14px; }
+
+    /* ADD BUTTON */
+    .add-btn-wrap { padding: 1rem 1rem 0; }
+    .btn-add-flavour {
+      width: 100%; padding: 13px;
+      border: 1.5px dashed var(--border2);
+      background: transparent; color: var(--text2);
+      border-radius: var(--radius-lg);
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-add-flavour:hover { background: var(--bg2); border-color: var(--border2); color: var(--text); }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: flex; align-items: center; justify-content: center; z-index: 200;
+    }
+    .modal-box {
+      background: var(--bg); border: 0.5px solid var(--border2);
+      border-radius: var(--radius-lg); padding: 1.5rem;
+      max-width: 320px; width: 92%;
+    }
+    .modal-box h2 { font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+    .modal-sub { font-size: 13px; color: var(--text2); margin-bottom: 1.25rem; }
+    .modal-field { margin-bottom: 14px; }
+    .modal-field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+    .modal-field input {
+      width: 100%; height: 40px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px;
+      border-radius: var(--radius-md); border: 0.5px solid var(--border2);
+      padding: 0 12px; background: var(--bg); color: var(--text);
+    }
+    .modal-field input:focus { outline: none; border-color: #888; }
+
+    .cat-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cat-option {
+      padding: 10px 8px; border-radius: var(--radius-md);
+      border: 1.5px solid transparent; cursor: pointer; text-align: center;
+      transition: border-color 0.12s;
+    }
+    .co-dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 auto 5px; }
+    .co-label { font-size: 12px; font-weight: 500; }
+
+    .modal-btns { display: flex; gap: 8px; margin-top: 1.25rem; }
+    .modal-btns button {
+      flex: 1; padding: 10px; border-radius: var(--radius-md);
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+      cursor: pointer; border: 0.5px solid var(--border2);
+    }
+    .btn-cancel { background: transparent; color: var(--text2); }
+    .btn-confirm { color: white; border: none; }
+    .btn-confirm:disabled { opacity: 0.4; cursor: default; }
+
+    .modal-box.reset-box { text-align: center; }
+    .modal-box.reset-box p { font-size: 13px; color: var(--text2); margin-bottom: 1.25rem; line-height: 1.5; }
+
+    /* TOAST */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1c1c1a; color: #fff;
+      font-size: 13px; padding: 8px 18px; border-radius: 99px;
+      opacity: 0; transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none; white-space: nowrap; z-index: 300;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div>
+      <h1>Inventario de hielitos</h1>
+      <p>Toca un sabor para ver estadísticas</p>
+    </div>
+    <button class="btn-reset" onclick="showReset()">Reiniciar</button>
+  </div>
+
+  <div class="global-totals">
+    <div class="g-chip stock"><div class="val" id="g-stock">0</div><div class="lbl">En stock</div></div>
+    <div class="g-chip sold"><div class="val" id="g-sold">0</div><div class="lbl">Vendidos</div></div>
+    <div class="g-chip merma"><div class="val" id="g-merma">0</div><div class="lbl">Merma</div></div>
+  </div>
+
+  <div class="cat-legend" id="cat-legend"></div>
+  <div id="sections"></div>
+
+  <div class="add-btn-wrap">
+    <button class="btn-add-flavour" onclick="showAddFlavour()">
+      <span style="font-size:18px;line-height:1;">+</span> Registrar nuevo sabor
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="modal-container"></div>
+
+<script>
+const STORAGE_KEY = 'hielitos_v6';
+
+const CATEGORIES = [
+  {
+    id: 'water', label: 'Base agua',
+    color: '#3371FF', bg: '#D6E4FF', mid: '#6699FF', dark: '#1A3DB5', text: '#0D2580',
+    flavours: ['Chicle','Fresa','Fresa-kiwi','Frutos rojos','Jamaica con canela','Guayaba','Limón','Limón con chía','Mango','Mango-maracuyá','Maracuyá','Naranja con chile','Pepino con limón','Piña','Piña hierbabuena','Tamarindo','Uva']
+  },
+  {
+    id: 'milk', label: 'Base leche',
+    color: '#C8A97A', bg: '#F5E9D0', mid: '#D4B896', dark: '#7A5C2E', text: '#4A3318',
+    flavours: ['Beso de ángel','Cacahuate','Cajeta','Capuchino','Carlota de limón','Cheesecake de fresa','Cheesecake de mango','Cheesecake de zarzamora','Chocolate','Choco-fresa','Cookies n cream','Chocoreta','Coco','Crema de coco','Fresas con crema','Gansito','Mazapán','Nutella','Oreo','Pingüino','Piñada','Pistache','Mamey','Nuez','Rompope','Vainilla','Pitaya']
+  },
+  {
+    id: 'spice', label: 'Picositos',
+    color: '#8B1A2A', bg: '#F2D0D5', mid: '#C0606E', dark: '#5C0F1A', text: '#3E0A12',
+    flavours: ['Jamaica picosa','Mangonada','Mango-habanero','Pepinada','Picafresa','Chilifrutis','Piña chamoy','Pulparindo','Sandía chamoy','Tamarindo picoso']
+  },
+  {
+    id: 'sfree', label: 'Sin azúcar',
+    color: '#99B8FF', bg: '#E0EAFF', mid: '#AABFEE', dark: '#3355AA', text: '#1A2D77',
+    flavours: ['Mango boom','Choco-almendra','Fresas con crema','Choco banana','Coco vainilla']
+  },
+];
+
+function makeKey(catId, name) { return catId + '__' + name; }
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.__customFlavours) {
+        parsed.__customFlavours.forEach(({ catId, name }) => {
+          const cat = CATEGORIES.find(c => c.id === catId);
+          if (cat && !cat.flavours.includes(name)) cat.flavours.push(name);
+        });
+      }
+      return parsed;
+    }
+  } catch {}
+  const d = { __customFlavours: [] };
+  CATEGORIES.forEach(cat => cat.flavours.forEach(f => { d[makeKey(cat.id, f)] = { stock: 0, sold: 0, merma: 0 }; }));
+  return d;
+}
+
+function saveData() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {} }
+
+let data = loadData();
+if (!data.__customFlavours) data.__customFlavours = [];
+let openKey = null;
+let lastLog = {};
+let collapsedSections = {};
+let hiddenCats = {};
+let sortedSections = {};
+let selectedCatId = null;
+
+function pct(part, total) { return total ? Math.round(part / total * 100) : 0; }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function stamp(key, action, delta) {
+  const now = new Date();
+  lastLog[key] = action + ': ' + (delta > 0 ? '+' : '') + delta + ' · ' + now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+function produce(key) { data[key].stock++; stamp(key, 'Producción', +1); saveData(); render(); }
+function sell(key) {
+  if (!data[key].stock) { showToast('Sin existencias'); return; }
+  data[key].stock--; data[key].sold++; stamp(key, 'Venta', -1); saveData(); render();
+}
+function loss(key) {
+  if (!data[key].stock) { showToast('Sin existencias para merma'); return; }
+  data[key].stock--; data[key].merma++; stamp(key, 'Merma', -1); saveData(); render();
+}
+function toggleOpen(key) { openKey = openKey === key ? null : key; render(); }
+function toggleSection(id) { collapsedSections[id] = !collapsedSections[id]; render(); }
+function toggleCat(id) { hiddenCats[id] = !hiddenCats[id]; render(); }
+function toggleSort(id) { sortedSections[id] = !sortedSections[id]; openKey = null; render(); }
+
+function showAddFlavour() {
+  selectedCatId = null;
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-overlay" onclick="handleOverlayClick(event)">
+      <div class="modal-box">
+        <h2>Nuevo sabor</h2>
+        <div class="modal-sub">Elige el tipo y escribe el nombre</div>
+        <div class="modal-field">
+          <label>Tipo</label>
+          <div class="cat-selector" id="cat-selector">
+            ${CATEGORIES.map(cat => `
+              <div class="cat-option" id="opt-${cat.id}"
+                   style="background:${cat.bg};color:${cat.text};"
+                   onclick="selectCat('${cat.id}')">
+                <div class="co-dot" style="background:${cat.color};"></div>
+                <div class="co-label">${cat.label}</div>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="modal-field">
+          <label>Nombre del sabor</label>
+          <input type="text" id="new-name-input" placeholder="Ej. Mango con tajín..." oninput="updateConfirmBtn()" />
+        </div>
+        <div class="modal-btns">
+          <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+          <button class="btn-confirm" id="btn-confirm-add" style="background:#aaa;" disabled onclick="confirmAdd()">Agregar</button>
+        </div>
+      </div>
+    </div>`;
+  setTimeout(() => { const i = document.getElementById('new-name-input'); if (i) i.focus(); }, 50);
+}
+
+function handleOverlayClick(e) { if (e.target.classList.contains('modal-overlay')) closeModal(); }
+
+function selectCat(id) {
+  selectedCatId = id;
+  CATEGORIES.forEach(cat => {
+    const el = document.getElementById('opt-' + cat.id);
+    if (!el) return;
+    if (cat.id === id) {
+      el.style.borderColor = cat.color;
+    } else {
+      el.style.borderColor = 'transparent';
+    }
+  });
+  updateConfirmBtn();
+}
+
+function updateConfirmBtn() {
+  const btn = document.getElementById('btn-confirm-add');
+  const inp = document.getElementById('new-name-input');
+  if (!btn || !inp) return;
+  const ready = selectedCatId && inp.value.trim().length > 0;
+  btn.disabled = !ready;
+  if (ready) {
+    const cat = CATEGORIES.find(c => c.id === selectedCatId);
+    btn.style.background = cat.color;
+  } else {
+    btn.style.background = '#aaa';
+  }
+}
+
+function confirmAdd() {
+  const inp = document.getElementById('new-name-input');
+  if (!inp || !selectedCatId) return;
+  const name = inp.value.trim();
+  if (!name) return;
+  const cat = CATEGORIES.find(c => c.id === selectedCatId);
+  if (!cat) return;
+  if (cat.flavours.includes(name)) { showToast('Ese sabor ya existe'); return; }
+  cat.flavours.push(name);
+  const key = makeKey(cat.id, name);
+  data[key] = { stock: 0, sold: 0, merma: 0 };
+  data.__customFlavours.push({ catId: cat.id, name });
+  saveData();
+  closeModal();
+  collapsedSections[cat.id] = false;
+  openKey = key;
+  showToast('Sabor agregado a ' + cat.label);
+  render();
+}
+
+function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+
+function showReset() {
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-overlay" onclick="handleOverlayClick(event)">
+      <div class="modal-box reset-box">
+        <h2>Reiniciar inventario</h2>
+        <p>Esto borrará todos los conteos de stock, ventas y merma. No se puede deshacer.</p>
+        <div class="modal-btns">
+          <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+          <button class="btn-confirm" style="background:#7B2035;" onclick="doReset()">Reiniciar</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function doReset() {
+  CATEGORIES.forEach(cat => cat.flavours.forEach(f => { data[makeKey(cat.id, f)] = { stock: 0, sold: 0, merma: 0 }; }));
+  lastLog = {}; openKey = null; saveData(); closeModal(); render();
+}
+
+function renderCard(f, cat) {
+  const key = makeKey(cat.id, f);
+  const d = data[key] || { stock: 0, sold: 0, merma: 0 };
+  const isOpen = openKey === key;
+  const produced = d.stock + d.sold + d.merma;
+  const soldPct = pct(d.sold, produced);
+  const mermaPct = pct(d.merma, produced);
+  const opacity = d.stock === 0 ? 0.5 : 1;
+  let statusLabel = 'En stock';
+  if (d.stock === 0) statusLabel = 'Sin existencias';
+  else if (d.stock <= 5) statusLabel = 'Stock bajo';
+
+  const detail = isOpen ? `
+    <div class="flavour-detail" style="background:${cat.bg};">
+      <div class="big-stock">
+        <span class="big-num" style="color:${cat.text};">${d.stock}</span>
+        <span class="unit-label" style="color:${cat.text};">${d.stock === 1 ? 'hielito' : 'hielitos'}</span>
+        <span class="status-badge" style="color:${cat.text};">${statusLabel}</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <div class="s-label" style="color:${cat.text};">Vendidos</div>
+          <div class="s-val" style="color:${cat.dark};">${d.sold}</div>
+          <div class="pct-bar"><div class="pct-fill" style="width:${soldPct}%;background:${cat.color};"></div></div>
+          <div class="s-pct" style="color:${cat.text};">${soldPct}% de lo producido</div>
+        </div>
+        <div class="stat-cell">
+          <div class="s-label" style="color:${cat.text};">Merma</div>
+          <div class="s-val" style="color:${cat.dark};">${d.merma}</div>
+          <div class="pct-bar"><div class="pct-fill" style="width:${mermaPct}%;background:${cat.dark};"></div></div>
+          <div class="s-pct" style="color:${cat.text};">${mermaPct}% de lo producido</div>
+        </div>
+      </div>
+      <button class="btn-loss" style="color:${cat.text};border-color:${cat.dark};" onclick="loss('${key}')">Registrar merma</button>
+      <div class="log-strip" style="color:${cat.text};">${lastLog[key] || ''}</div>
+    </div>` : '';
+
+  return `
+    <div class="flavour-card${isOpen ? ' open' : ''}" style="border-color:${isOpen ? cat.color : 'transparent'};opacity:${opacity};">
+      <div class="flavour-row">
+        <button class="btn-action" style="background:${cat.color};color:white;border-radius:12px 0 0 12px;" onclick="produce('${key}')">+</button>
+        <div class="flavour-center" style="background:${cat.bg};" onclick="toggleOpen('${key}')">
+          <span class="flavour-name" style="color:${cat.text};">${f}</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <span class="flavour-count" style="color:${cat.dark};">${d.stock}</span>
+            <span class="expand-icon" style="color:${cat.dark};">▾</span>
+          </div>
+        </div>
+        <button class="btn-action" style="background:${cat.mid};color:white;border-radius:0 12px 12px 0;" onclick="sell('${key}')">−</button>
+      </div>
+      ${detail}
+    </div>`;
+}
+
+function render() {
+  let gStock = 0, gSold = 0, gMerma = 0;
+  CATEGORIES.forEach(cat => cat.flavours.forEach(f => {
+    const d = data[makeKey(cat.id, f)] || { stock: 0, sold: 0, merma: 0 };
+    gStock += d.stock; gSold += d.sold; gMerma += d.merma;
+  }));
+  document.getElementById('g-stock').textContent = gStock;
+  document.getElementById('g-sold').textContent = gSold;
+  document.getElementById('g-merma').textContent = gMerma;
+
+  document.getElementById('cat-legend').innerHTML = CATEGORIES.map(cat => `
+    <div class="cat-pill${hiddenCats[cat.id] ? ' inactive' : ''}" onclick="toggleCat('${cat.id}')"
+         style="background:${cat.bg};border-color:${hiddenCats[cat.id] ? 'transparent' : cat.color};">
+      <div class="dot" style="background:${cat.color};"></div>
+      <span style="color:${cat.text};">${cat.label}</span>
+    </div>`).join('');
+
+  const sections = document.getElementById('sections');
+  sections.innerHTML = '';
+
+  CATEGORIES.forEach(cat => {
+    if (hiddenCats[cat.id]) return;
+    const collapsed = collapsedSections[cat.id];
+    const isSorted = !!sortedSections[cat.id];
+    const catStock = cat.flavours.reduce((s, f) => s + (data[makeKey(cat.id, f)] || { stock: 0 }).stock, 0);
+
+    let flavourOrder = [...cat.flavours];
+    if (isSorted) {
+      flavourOrder.sort((a, b) => {
+        const da = data[makeKey(cat.id, a)] || { stock: 0 };
+        const db = data[makeKey(cat.id, b)] || { stock: 0 };
+        return da.stock - db.stock;
+      });
+    }
+
+    const sec = document.createElement('div');
+    sec.className = 'section' + (collapsed ? ' collapsed' : '');
+    const listHTML = flavourOrder.map(f => renderCard(f, cat)).join('');
+
+    sec.innerHTML = `
+      <div class="section-header" onclick="toggleSection('${cat.id}')">
+        <div class="section-bar" style="background:${cat.color};"></div>
+        <span class="section-title" style="color:${cat.text};">${cat.label}</span>
+        <span class="section-count">${catStock} en stock · ${cat.flavours.length} sabores</span>
+        <span class="section-chevron">▾</span>
+      </div>
+      <div class="section-controls">
+        <button class="btn-sort${isSorted ? '' : ' inactive'}"
+          style="background:${isSorted ? cat.bg : ''};color:${isSorted ? cat.text : ''};border-color:${isSorted ? cat.color : ''};"
+          onclick="toggleSort('${cat.id}')">
+          <span>${isSorted ? '↑' : '↕'}</span>
+          ${isSorted ? 'Menor stock primero' : 'Ordenar por stock'}
+        </button>
+        ${isSorted ? `<span class="sort-active-label" style="color:${cat.text};">activo</span>` : ''}
+      </div>
+      <div class="flavour-list">${listHTML}</div>`;
+
+    sections.appendChild(sec);
+  });
+}
+
+render();
+</script>
+</body>
+</html>
